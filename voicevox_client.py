@@ -3,6 +3,7 @@ import subprocess
 import time
 import urllib.parse
 import urllib.request
+import winsound
 
 
 class VoicevoxClient:
@@ -50,8 +51,8 @@ class VoicevoxClient:
             self.process.kill()
         print("VOICEVOXプロセスが正常に終了しました。")
 
-    def synthesize_speech(self, text, output_filename="output.wav"):
-        """テキストを音声化してファイルに保存する"""
+    def synthesize_speech(self, text):
+        """テキストを音声化し、メモリ上から直接再生する（同期処理）"""
         if not text:
             print("音声化するテキストが空です。")
             return
@@ -74,8 +75,11 @@ class VoicevoxClient:
             headers={"Content-Type": "application/json"},
         )
 
-        # 3. 音声ファイルの保存
-        with urllib.request.urlopen(req_synthesis) as res:
-            with open(output_filename, "wb") as f:
-                f.write(res.read())
-        print(f"音声ファイルを保存しました: {output_filename}")
+        # 3. 音声データの取得と即時再生
+        try:
+            with urllib.request.urlopen(req_synthesis) as res:
+                audio_data = res.read()
+            print(f"音声再生中: {text}")
+            winsound.PlaySound(audio_data, winsound.SND_MEMORY)
+        except Exception as e:
+            print(f"音声再生エラー: {e}")
