@@ -56,7 +56,7 @@ class OllamaClient:
         payload = {
             "model": self.model_name,
             "prompt": prompt,
-            "stream": False,
+            "stream": True,
         }
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
@@ -64,9 +64,16 @@ class OllamaClient:
         )
 
         try:
+            full_response = []
             with urllib.request.urlopen(req) as res:
-                response_json = json.loads(res.read().decode("utf-8"))
-                return response_json.get("response", "").strip()
+                for line in res:
+                    if line:
+                        response_json = json.loads(line.decode("utf-8"))
+                        text_chunk = response_json.get("response", "")
+                        print(text_chunk, end="", flush=True)
+                        full_response.append(text_chunk)
+            print()  # 最後に改行
+            return "".join(full_response).strip()
         except Exception as e:
-            print(f"Ollama通信エラー: {e}")
+            print(f"\nOllama通信エラー: {e}")
             return ""

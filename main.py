@@ -44,8 +44,8 @@ if __name__ == "__main__":
         # 1. Ollamaからテキストを取得
         print("Ollamaにリクエスト中...")
         prompt = "「こんにちは」と1文で短く挨拶してください。"
+        print("Gemmaの出力: ", end="", flush=True)
         text_to_speak = ollama.generate_text(prompt)
-        print(f"Gemmaの出力: {text_to_speak}")
 
         # 2. VOICEVOXで音声合成
         if text_to_speak:
