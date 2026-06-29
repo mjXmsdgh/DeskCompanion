@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import time
 import urllib.request
@@ -77,3 +78,41 @@ class OllamaClient:
         except Exception as e:
             print(f"\nOllama通信エラー: {e}")
             return ""
+
+    def generate_text_stream(self, prompt):
+        """プロンプトを送信し、生成されたテキストを『文』単位でyieldする"""
+        payload = {
+            "model": self.model_name,
+            "prompt": prompt,
+            "stream": True,
+        }
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            self.url, data=data, headers={"Content-Type": "application/json"}
+        )
+
+        try:
+            buffer = ""
+            with urllib.request.urlopen(req) as res:
+                for line in res:
+                    if line:
+                        response_json = json.loads(line.decode("utf-8"))
+                        text_chunk = response_json.get("response", "")
+                        print(text_chunk, end="", flush=True)
+                        buffer += text_chunk
+
+                        # 肯定の後方参照を使って、句読点（。、！、？）や改行文字の直後で分割
+                        sentences = re.split(r'(?<=[。！？\n])', buffer)
+                        if len(sentences) > 1:
+                            for sentence in sentences[:-1]:
+                                s = sentence.strip()
+                                if s:
+                                    yield s
+                            buffer = sentences[-1]
+
+            # 残りのバッファがあれば yield
+            if buffer.strip():
+                yield buffer.strip()
+            print()  # 最後に改行
+        except Exception as e:
+            print(f"\nOllama通信エラー: {e}")

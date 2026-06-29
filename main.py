@@ -41,16 +41,14 @@ if __name__ == "__main__":
     voicevox.start_server()
 
     try:
-        # 1. Ollamaからテキストを取得
+        # 1. Ollamaからテキストを取得し、文ごとに順次音声合成に引き渡す
         print("Ollamaにリクエスト中...")
         prompt = "「こんにちは」と1文で短く挨拶してください。"
         print("Gemmaの出力: ", end="", flush=True)
-        text_to_speak = ollama.generate_text(prompt)
 
-        # 2. VOICEVOXで音声合成
-        if text_to_speak:
-            print("VOICEVOXで音声合成中...")
-            voicevox.synthesize_speech(text_to_speak)
+        for sentence in ollama.generate_text_stream(prompt):
+            if sentence:
+                voicevox.synthesize_speech(sentence)
 
     finally:
         # どちらかでエラーが起きても、両方のサーバーを確実に終了する
