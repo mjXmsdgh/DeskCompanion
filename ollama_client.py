@@ -1,0 +1,72 @@
+import json
+import subprocess
+import time
+import urllib.request
+
+
+class OllamaClient:
+    """Ollama（LLM）のプロセス管理および通信を担当するクラス"""
+
+    def __init__(self, url, model_name, executable_path):
+        self.url = url
+        self.model_name = model_name
+        self.executable_path = executable_path
+        self.process = None
+
+    def start_server(self, timeout=30):
+        """Ollamaサーバーをバックグラウンドで起動する"""
+        print("Ollamaサーバーを起動しています...")
+        # ollama serve コマンドでサーバーとして起動
+        self.process = subprocess.Popen(
+            [self.executable_path, "serve"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        # 起動確認用のエンドポイント（ルートURL）
+        root_url = self.url.replace("/api/generate", "/")
+        start_time = time.time()
+
+        while time.time() - start_time < timeout:
+            try:
+                # 接続できるかテスト
+                with urllib.request.urlopen(root_url, timeout=1):
+                    print("Ollamaサーバーの起動を確認しました。")
+                    return
+            except Exception:
+                time.sleep(1)
+
+        print("警告: Ollamaサーバーの起動確認がタイムアウトしました。")
+
+    def close_server(self):
+        """Ollamaサーバーを終了する"""
+        if not self.process:
+            return
+
+        print("Ollamaサーバーを終了しています...")
+        self.process.terminate()
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+        print("Ollamaプロセスが正常に終了しました。")
+
+    def generate_text(self, prompt):
+        """プロンプトを送信し、生成されたテキストを返す"""
+        payload = {
+            "model": self.model_name,
+            "prompt": prompt,
+            "stream": False,
+        }
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            self.url, data=data, headers={"Content-Type": "application/json"}
+        )
+
+        try:
+            with urllib.request.urlopen(req) as res:
+                response_json = json.loads(res.read().decode("utf-8"))
+                return response_json.get("response", "").strip()
+        except Exception as e:
+            print(f"Ollama通信エラー: {e}")
+            return ""
