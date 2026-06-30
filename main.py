@@ -1,4 +1,5 @@
 import configparser
+import msvcrt
 import os
 from ollama_client import OllamaClient
 from voicevox_client import VoicevoxClient
@@ -41,14 +42,35 @@ if __name__ == "__main__":
     voicevox.start_server()
 
     try:
-        # 1. Ollamaからテキストを取得し、文ごとに順次音声合成に引き渡す
-        print("Ollamaにリクエスト中...")
-        prompt = "「こんにちは」と1文で短く挨拶してください。"
-        print("Gemmaの出力: ", end="", flush=True)
+        print("\n=== 操作方法 ===")
+        print(" [Enter] キー: プロンプト入力開始")
+        print(" [Esc] キー: サーバーを終了してプログラムを抜ける")
+        print("================")
 
-        for sentence in ollama.generate_text_stream(prompt):
-            if sentence:
-                voicevox.synthesize_speech(sentence)
+        while True:
+            # キー入力を1文字待機
+            ch = msvcrt.getch()
+            
+            # Esc キー (ASCIIコード 27 / 0x1b)
+            if ch == b'\x1b':
+                print("\nEscキーが押されました。終了します。")
+                break
+                
+            # Enter キー (ASCIIコード 13 / 0x0d)
+            elif ch == b'\r':
+                prompt = input("\nプロンプトを入力してください: ").strip()
+                if not prompt:
+                    print("プロンプトが空です。再度選択してください。")
+                    continue
+                
+                print("Ollamaにリクエスト中...")
+                print("Gemmaの出力: ", end="", flush=True)
+
+                for sentence in ollama.generate_text_stream(prompt):
+                    if sentence:
+                        voicevox.synthesize_speech(sentence)
+                
+                print("\n[Enter]キーで入力開始 / [Esc]キーで終了")
 
     finally:
         # どちらかでエラーが起きても、両方のサーバーを確実に終了する
