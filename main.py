@@ -22,8 +22,11 @@ def load_config():
         "voicevox_path": config.get("PATHS", "VOICEVOX_PATH", fallback=r"my\path\VOICEVOX\VOICEVOX.exe"),
         "ollama_url": "http://localhost:11434/api/generate",
         "voicevox_url": "http://localhost:50021",
-        "model_name": "gemma4:e2b",
-        "speaker_id": 1
+        "model_name": "mygemma",
+        "speaker_id": config.getint("VOICEVOX", "SPEAKER_ID", fallback=1),
+        "speed_scale": config.getfloat("VOICEVOX", "SPEED_SCALE", fallback=1.0),
+        "pitch_scale": config.getfloat("VOICEVOX", "PITCH_SCALE", fallback=0.0),
+        "intonation_scale": config.getfloat("VOICEVOX", "INTONATION_SCALE", fallback=1.0),
     }
 
 # ==========================================
@@ -93,7 +96,10 @@ def main():
     )
     voicevox_api = VoicevoxApiClient(
         url=cfg["voicevox_url"],
-        speaker_id=cfg["speaker_id"]
+        speaker_id=cfg["speaker_id"],
+        speed_scale=cfg["speed_scale"],
+        pitch_scale=cfg["pitch_scale"],
+        intonation_scale=cfg["intonation_scale"]
     )
     player = AudioPlayer()
 

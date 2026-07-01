@@ -54,9 +54,12 @@ class VoicevoxServerManager:
 class VoicevoxApiClient:
     """VOICEVOXとのAPI通信を担当するクラス"""
 
-    def __init__(self, url, speaker_id):
+    def __init__(self, url, speaker_id, speed_scale=1.0, pitch_scale=0.0, intonation_scale=1.0):
         self.url = url
         self.speaker_id = speaker_id
+        self.speed_scale = speed_scale
+        self.pitch_scale = pitch_scale
+        self.intonation_scale = intonation_scale
 
     def generate_audio(self, text):
         """テキストを音声化し、音声波形データ（WAVバイナリ）を返す"""
@@ -72,6 +75,11 @@ class VoicevoxApiClient:
 
             with urllib.request.urlopen(req_query) as res:
                 audio_query = json.loads(res.read().decode("utf-8"))
+
+            # 音声合成のパラメータを適用
+            audio_query["speedScale"] = self.speed_scale
+            audio_query["pitchScale"] = self.pitch_scale
+            audio_query["intonationScale"] = self.intonation_scale
 
             # 2. 音声波形データの生成
             synthesis_params = urllib.parse.urlencode({"speaker": self.speaker_id})
