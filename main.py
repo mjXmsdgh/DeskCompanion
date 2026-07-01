@@ -1,8 +1,8 @@
 import configparser
 import msvcrt
 import os
-from ollama_client import OllamaClient
-from voicevox_client import VoicevoxClient
+from ollama_client import OllamaServerManager, OllamaApiClient
+from voicevox_client import VoicevoxServerManager, VoicevoxApiClient, AudioPlayer
 
 # ==========================================
 # 1. 設定管理の責任 (Configuration)
@@ -29,19 +29,22 @@ def load_config():
 # ==========================================
 # 2. 生成・音声合成処理の責任 (Business Logic)
 # ==========================================
-def generate_and_speak(prompt: str, ollama: OllamaClient, voicevox: VoicevoxClient):
+def generate_and_speak(prompt: str, ollama: OllamaApiClient, voicevox_api: VoicevoxApiClient, player: AudioPlayer):
     """入力プロンプトからテキストを生成し、順次音声合成を実行するパイプライン"""
     print("Ollamaにリクエスト中...")
     print("Gemmaの出力: ", end="", flush=True)
 
     for sentence in ollama.generate_text_stream(prompt):
         if sentence:
-            voicevox.synthesize_speech(sentence)
+            audio_data = voicevox_api.generate_audio(sentence)
+            if audio_data:
+                print(f"音声再生中: {sentence}")
+                player.play(audio_data)
 
 # ==========================================
 # 3. ユーザー対話の責任 (User Interface)
 # ==========================================
-def run_interaction_loop(ollama: OllamaClient, voicevox: VoicevoxClient):
+def run_interaction_loop(ollama: OllamaApiClient, voicevox_api: VoicevoxApiClient, player: AudioPlayer):
     """キー入力を監視し、プロンプトの入力受付と処理のトリガーを行うUIループ"""
     print("\n=== 操作方法 ===")
     print(" [Enter] キー: プロンプト入力開始")
@@ -65,7 +68,7 @@ def run_interaction_loop(ollama: OllamaClient, voicevox: VoicevoxClient):
                 continue
             
             # 生成・音声合成処理の実行
-            generate_and_speak(prompt, ollama, voicevox)
+            generate_and_speak(prompt, ollama, voicevox_api, player)
             
             print("\n[Enter]キーで入力開始 / [Esc]キーで終了")
 
@@ -76,27 +79,34 @@ def main():
     cfg = load_config()
 
     # 各クライアントのインスタンス化
-    ollama = OllamaClient(
+    ollama_server = OllamaServerManager(
+        executable_path=cfg["ollama_path"],
+        url=cfg["ollama_url"]
+    )
+    ollama_client = OllamaApiClient(
         url=cfg["ollama_url"], 
-        model_name=cfg["model_name"], 
-        executable_path=cfg["ollama_path"]
+        model_name=cfg["model_name"]
     )
-    voicevox = VoicevoxClient(
-        url=cfg["voicevox_url"], 
-        speaker_id=cfg["speaker_id"], 
-        executable_path=cfg["voicevox_path"]
+    voicevox_server = VoicevoxServerManager(
+        executable_path=cfg["voicevox_path"],
+        url=cfg["voicevox_url"]
     )
+    voicevox_api = VoicevoxApiClient(
+        url=cfg["voicevox_url"],
+        speaker_id=cfg["speaker_id"]
+    )
+    player = AudioPlayer()
 
     # 両方のサーバーを起動
-    ollama.start_server()
-    voicevox.start_server()
+    ollama_server.start_server()
+    voicevox_server.start_server()
 
     try:
-        run_interaction_loop(ollama, voicevox)
+        run_interaction_loop(ollama_client, voicevox_api, player)
     finally:
         # どちらかでエラーが起きても、両方のサーバーを確実に終了する
-        voicevox.close_server()
-        ollama.close_server()
+        voicevox_server.close_server()
+        ollama_server.close_server()
 
 if __name__ == "__main__":
     main()

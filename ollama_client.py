@@ -5,13 +5,13 @@ import time
 import urllib.request
 
 
-class OllamaClient:
-    """Ollama（LLM）のプロセス管理および通信を担当するクラス"""
+class OllamaServerManager:
+    """Ollamaのプロセス管理を担当するクラス"""
 
-    def __init__(self, url, model_name, executable_path):
-        self.url = url
-        self.model_name = model_name
+    def __init__(self, executable_path, url):
         self.executable_path = executable_path
+        # 起動確認用のエンドポイント（ルートURL）
+        self.check_url = url.replace("/api/generate", "/")
         self.process = None
 
     def start_server(self, timeout=30):
@@ -24,14 +24,12 @@ class OllamaClient:
             stderr=subprocess.DEVNULL,
         )
 
-        # 起動確認用のエンドポイント（ルートURL）
-        root_url = self.url.replace("/api/generate", "/")
         start_time = time.time()
 
         while time.time() - start_time < timeout:
             try:
-                # 接続できるかテスト
-                with urllib.request.urlopen(root_url, timeout=1):
+                # 接続できるか测试
+                with urllib.request.urlopen(self.check_url, timeout=1):
                     print("Ollamaサーバーの起動を確認しました。")
                     return
             except Exception:
@@ -51,6 +49,14 @@ class OllamaClient:
         except subprocess.TimeoutExpired:
             self.process.kill()
         print("Ollamaプロセスが正常に終了しました。")
+
+
+class OllamaApiClient:
+    """OllamaとのAPI通信を担当するクラス"""
+
+    def __init__(self, url, model_name):
+        self.url = url
+        self.model_name = model_name
 
     def generate_text(self, prompt):
         """プロンプトを送信し、生成されたテキストを返す"""

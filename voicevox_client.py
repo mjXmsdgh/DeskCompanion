@@ -6,13 +6,12 @@ import urllib.request
 import winsound
 
 
-class VoicevoxClient:
-    """VOICEVOX（音声合成）のプロセス管理および通信を担当するクラス"""
+class VoicevoxServerManager:
+    """VOICEVOXサーバーのプロセス管理を担当するクラス"""
 
-    def __init__(self, url, speaker_id, executable_path):
-        self.url = url
-        self.speaker_id = speaker_id
+    def __init__(self, executable_path, url):
         self.executable_path = executable_path
+        self.url = url
         self.process = None
 
     def start_server(self, timeout=30):
@@ -51,35 +50,56 @@ class VoicevoxClient:
             self.process.kill()
         print("VOICEVOXプロセスが正常に終了しました。")
 
-    def synthesize_speech(self, text):
-        """テキストを音声化し、メモリ上から直接再生する（同期処理）"""
+
+class VoicevoxApiClient:
+    """VOICEVOXとのAPI通信を担当するクラス"""
+
+    def __init__(self, url, speaker_id):
+        self.url = url
+        self.speaker_id = speaker_id
+
+    def generate_audio(self, text):
+        """テキストを音声化し、音声波形データ（WAVバイナリ）を返す"""
         if not text:
             print("音声化するテキストが空です。")
-            return
+            return None
 
-        # 1. 音声クエリの作成
-        params = urllib.parse.urlencode({"text": text, "speaker": self.speaker_id})
-        query_url = f"{self.url}/audio_query?{params}"
-        req_query = urllib.request.Request(query_url, method="POST")
-
-        with urllib.request.urlopen(req_query) as res:
-            audio_query = json.loads(res.read().decode("utf-8"))
-
-        # 2. 音声波形データの生成
-        synthesis_params = urllib.parse.urlencode({"speaker": self.speaker_id})
-        synthesis_url = f"{self.url}/synthesis?{synthesis_params}"
-        synthesis_data = json.dumps(audio_query).encode("utf-8")
-        req_synthesis = urllib.request.Request(
-            synthesis_url,
-            data=synthesis_data,
-            headers={"Content-Type": "application/json"},
-        )
-
-        # 3. 音声データの取得と即時再生
         try:
+            # 1. 音声クエリの作成
+            params = urllib.parse.urlencode({"text": text, "speaker": self.speaker_id})
+            query_url = f"{self.url}/audio_query?{params}"
+            req_query = urllib.request.Request(query_url, method="POST")
+
+            with urllib.request.urlopen(req_query) as res:
+                audio_query = json.loads(res.read().decode("utf-8"))
+
+            # 2. 音声波形データの生成
+            synthesis_params = urllib.parse.urlencode({"speaker": self.speaker_id})
+            synthesis_url = f"{self.url}/synthesis?{synthesis_params}"
+            synthesis_data = json.dumps(audio_query).encode("utf-8")
+            req_synthesis = urllib.request.Request(
+                synthesis_url,
+                data=synthesis_data,
+                headers={"Content-Type": "application/json"},
+            )
+
+            # 3. 音声データの取得
             with urllib.request.urlopen(req_synthesis) as res:
-                audio_data = res.read()
-            print(f"音声再生中: {text}")
+                return res.read()
+        except Exception as e:
+            print(f"音声合成エラー: {e}")
+            return None
+
+
+class AudioPlayer:
+    """音声データの再生を担当するクラス"""
+
+    def play(self, audio_data):
+        """メモリ上の音声データ（WAV）を再生する"""
+        if not audio_data:
+            return
+        try:
             winsound.PlaySound(audio_data, winsound.SND_MEMORY)
         except Exception as e:
             print(f"音声再生エラー: {e}")
+
