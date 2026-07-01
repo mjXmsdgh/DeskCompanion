@@ -54,9 +54,10 @@ class OllamaServerManager:
 class OllamaApiClient:
     """OllamaとのAPI通信を担当するクラス"""
 
-    def __init__(self, url, model_name):
+    def __init__(self, url, model_name, think=False):
         self.url = url
         self.model_name = model_name
+        self.think = think
 
     def generate_text(self, prompt):
         """プロンプトを送信し、生成されたテキストを返す"""
@@ -64,6 +65,7 @@ class OllamaApiClient:
             "model": self.model_name,
             "prompt": prompt,
             "stream": True,
+            "think": self.think,
         }
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
@@ -91,6 +93,7 @@ class OllamaApiClient:
             "model": self.model_name,
             "prompt": prompt,
             "stream": True,
+            "think": self.think,
         }
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(

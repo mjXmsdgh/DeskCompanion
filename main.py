@@ -23,6 +23,7 @@ def load_config():
         "ollama_url": "http://localhost:11434/api/generate",
         "voicevox_url": "http://localhost:50021",
         "model_name": "mygemma",
+        "ollama_think": config.getboolean("OLLAMA", "THINK", fallback=False),
         "speaker_id": config.getint("VOICEVOX", "SPEAKER_ID", fallback=1),
         "speed_scale": config.getfloat("VOICEVOX", "SPEED_SCALE", fallback=1.0),
         "pitch_scale": config.getfloat("VOICEVOX", "PITCH_SCALE", fallback=0.0),
@@ -88,7 +89,8 @@ def main():
     )
     ollama_client = OllamaApiClient(
         url=cfg["ollama_url"], 
-        model_name=cfg["model_name"]
+        model_name=cfg["model_name"],
+        think=cfg["ollama_think"]
     )
     voicevox_server = VoicevoxServerManager(
         executable_path=cfg["voicevox_path"],
