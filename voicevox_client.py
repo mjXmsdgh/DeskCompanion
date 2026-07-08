@@ -1,3 +1,4 @@
+import http.client
 import json
 import subprocess
 import time
@@ -60,6 +61,20 @@ class VoicevoxApiClient:
         self.speed_scale = speed_scale
         self.pitch_scale = pitch_scale
         self.intonation_scale = intonation_scale
+        self.conn = None
+
+    def _get_connection(self):
+        """HTTPConnectionを取得または再作成する"""
+        if self.conn is None:
+            parsed_url = urllib.parse.urlparse(self.url)
+            self.conn = http.client.HTTPConnection(parsed_url.netloc)
+        return self.conn
+
+    def close(self):
+        """接続を終了する"""
+        if self.conn:
+            self.conn.close()
+            self.conn = None
 
     def generate_audio(self, text):
         """テキストを音声化し、音声波形データ（WAVバイナリ）を返す"""
@@ -68,13 +83,15 @@ class VoicevoxApiClient:
             return None
 
         try:
+            conn = self._get_connection()
+
             # 1. 音声クエリの作成
             params = urllib.parse.urlencode({"text": text, "speaker": self.speaker_id})
-            query_url = f"{self.url}/audio_query?{params}"
-            req_query = urllib.request.Request(query_url, method="POST")
+            query_path = f"/audio_query?{params}"
 
-            with urllib.request.urlopen(req_query) as res:
-                audio_query = json.loads(res.read().decode("utf-8"))
+            conn.request("POST", query_path, headers={"Connection": "keep-alive"})
+            res = conn.getresponse()
+            audio_query = json.loads(res.read().decode("utf-8"))
 
             # 音声合成のパラメータを適用
             audio_query["speedScale"] = self.speed_scale
@@ -83,19 +100,26 @@ class VoicevoxApiClient:
 
             # 2. 音声波形データの生成
             synthesis_params = urllib.parse.urlencode({"speaker": self.speaker_id})
-            synthesis_url = f"{self.url}/synthesis?{synthesis_params}"
+            synthesis_path = f"/synthesis?{synthesis_params}"
             synthesis_data = json.dumps(audio_query).encode("utf-8")
-            req_synthesis = urllib.request.Request(
-                synthesis_url,
-                data=synthesis_data,
-                headers={"Content-Type": "application/json"},
+
+            conn.request(
+                "POST",
+                synthesis_path,
+                body=synthesis_data,
+                headers={
+                    "Content-Type": "application/json",
+                    "Connection": "keep-alive",
+                },
             )
 
             # 3. 音声データの取得
-            with urllib.request.urlopen(req_synthesis) as res:
-                return res.read()
+            res = conn.getresponse()
+            return res.read()
         except Exception as e:
             print(f"音声合成エラー: {e}")
+            # エラー発生時は接続に問題がある可能性があるので、一度閉じて次回再接続を促す
+            self.close()
             return None
 
 

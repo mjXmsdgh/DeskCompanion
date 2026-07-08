@@ -115,6 +115,7 @@ def main():
         # どちらかでエラーが起きても、両方のサーバーを確実に終了する
         voicevox_server.close_server()
         ollama_server.close_server()
+        voicevox_api.close()
 
 if __name__ == "__main__":
     main()
