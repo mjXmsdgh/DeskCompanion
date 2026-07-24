@@ -132,6 +132,18 @@ class VoicevoxApiClient:
             self.close()
             return None
 
+    def warmup(self):
+        """最初の接続コストと音声合成の初期化を完了させるためのウォームアップ"""
+        print("VOICEVOXをウォームアップしています...")
+        try:
+            self.generate_audio("。")
+            # ウォームアップによる計測データをクリア
+            self.last_query_latency = 0.0
+            self.last_synthesis_latency = 0.0
+            print("VOICEVOXのウォームアップが完了しました。")
+        except Exception as e:
+            print(f"VOICEVOXウォームアップエラー: {e}")
+
 
 class AudioPlayer:
     """音声データの再生を担当するクラス"""

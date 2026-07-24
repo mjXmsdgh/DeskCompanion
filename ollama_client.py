@@ -133,3 +133,22 @@ class OllamaApiClient:
             print()  # 最後に改行
         except Exception as e:
             print(f"\nOllama通信エラー: {e}")
+
+    def warmup(self):
+        """モデルをメモリにロードするためのダミリクエストを送信する"""
+        print("Ollamaモデルをロードしています（ウォームアップ）...")
+        payload = {
+            "model": self.model_name,
+            "prompt": "",
+            "stream": False
+        }
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            self.url, data=data, headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as res:
+                res.read()
+            print("Ollamaモデルのロードが完了しました。")
+        except Exception as e:
+            print(f"Ollamaウォームアップエラー: {e}")

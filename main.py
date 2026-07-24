@@ -218,6 +218,10 @@ def main():
     ollama_server.start_server()
     voicevox_server.start_server()
 
+    # ウォームアップを実行
+    ollama_client.warmup()
+    voicevox_api.warmup()
+
     try:
         run_interaction_loop(ollama_client, voicevox_api, player, perf_logger)
     finally:
