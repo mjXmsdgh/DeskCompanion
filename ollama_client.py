@@ -58,6 +58,7 @@ class OllamaApiClient:
         self.url = url
         self.model_name = model_name
         self.think = think
+        self.last_ttft = 0.0
 
     def generate_text(self, prompt):
         """プロンプトを送信し、生成されたテキストを返す"""
@@ -100,11 +101,18 @@ class OllamaApiClient:
             self.url, data=data, headers={"Content-Type": "application/json"}
         )
 
+        self.last_ttft = 0.0
+        t_start = time.time()
+        first_chunk_received = False
+
         try:
             buffer = ""
             with urllib.request.urlopen(req) as res:
                 for line in res:
                     if line:
+                        if not first_chunk_received:
+                            self.last_ttft = time.time() - t_start
+                            first_chunk_received = True
                         response_json = json.loads(line.decode("utf-8"))
                         text_chunk = response_json.get("response", "")
                         print(text_chunk, end="", flush=True)

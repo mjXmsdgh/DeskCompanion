@@ -62,6 +62,8 @@ class VoicevoxApiClient:
         self.pitch_scale = pitch_scale
         self.intonation_scale = intonation_scale
         self.conn = None
+        self.last_query_latency = 0.0
+        self.last_synthesis_latency = 0.0
 
     def _get_connection(self):
         """HTTPConnectionを取得または再作成する"""
@@ -82,16 +84,21 @@ class VoicevoxApiClient:
             print("音声化するテキストが空です。")
             return None
 
+        self.last_query_latency = 0.0
+        self.last_synthesis_latency = 0.0
+
         try:
             conn = self._get_connection()
 
             # 1. 音声クエリの作成
+            t_query_start = time.time()
             params = urllib.parse.urlencode({"text": text, "speaker": self.speaker_id})
             query_path = f"/audio_query?{params}"
 
             conn.request("POST", query_path, headers={"Connection": "keep-alive"})
             res = conn.getresponse()
             audio_query = json.loads(res.read().decode("utf-8"))
+            self.last_query_latency = time.time() - t_query_start
 
             # 音声合成のパラメータを適用
             audio_query["speedScale"] = self.speed_scale
@@ -99,6 +106,7 @@ class VoicevoxApiClient:
             audio_query["intonationScale"] = self.intonation_scale
 
             # 2. 音声波形データの生成
+            t_synthesis_start = time.time()
             synthesis_params = urllib.parse.urlencode({"speaker": self.speaker_id})
             synthesis_path = f"/synthesis?{synthesis_params}"
             synthesis_data = json.dumps(audio_query).encode("utf-8")
@@ -115,7 +123,9 @@ class VoicevoxApiClient:
 
             # 3. 音声データの取得
             res = conn.getresponse()
-            return res.read()
+            audio_data = res.read()
+            self.last_synthesis_latency = time.time() - t_synthesis_start
+            return audio_data
         except Exception as e:
             print(f"音声合成エラー: {e}")
             # エラー発生時は接続に問題がある可能性があるので、一度閉じて次回再接続を促す
